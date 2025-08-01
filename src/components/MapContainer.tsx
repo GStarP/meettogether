@@ -2,12 +2,15 @@ import React, { useEffect, useRef, useState } from "react";
 import { Card, Spin, Alert } from "antd";
 import { AMapService } from "../services/amap";
 import { MapManager } from "../services/mapManager";
-import { UserLocation } from "../types";
+import { UserLocation, MeetupLocation } from "../types";
 
 interface MapContainerProps {
   apiKey: string;
   securityCode: string;
   users: UserLocation[];
+  midpoint?: Location | null;
+  meetingCandidates?: MeetupLocation[];
+  selectedCandidateId?: string | null;
   onMapReady?: (mapManager: MapManager) => void;
 }
 
@@ -15,6 +18,9 @@ export const MapContainer: React.FC<MapContainerProps> = ({
   apiKey,
   securityCode,
   users,
+  midpoint,
+  meetingCandidates,
+  selectedCandidateId,
   onMapReady,
 }) => {
   const mapRef = useRef<HTMLDivElement>(null);
@@ -77,6 +83,20 @@ export const MapContainer: React.FC<MapContainerProps> = ({
       mapManagerRef.current.updateUserMarkers(users);
     }
   }, [users]);
+
+  // 监听midpoint变化并更新中点标记
+  useEffect(() => {
+    if (mapManagerRef.current) {
+      mapManagerRef.current.updateMidpointMarker(midpoint || null);
+    }
+  }, [midpoint]);
+
+  // 监听meetingCandidates和selectedCandidateId变化并更新候选地点标记
+  useEffect(() => {
+    if (mapManagerRef.current && meetingCandidates) {
+      mapManagerRef.current.updateCandidateMarkers(meetingCandidates, selectedCandidateId);
+    }
+  }, [meetingCandidates, selectedCandidateId]);
 
   if (error) {
     return (

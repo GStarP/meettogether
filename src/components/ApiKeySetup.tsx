@@ -57,12 +57,11 @@ export const ApiKeySetup: React.FC<ApiKeySetupProps> = ({
     >
       <Space direction="vertical" style={{ width: '100%' }} size="middle">
         <Text>
-          请输入您的高德地图API Key和安全密钥以使用地图功能。
-          您可以访问高德地图开放平台申请这些密钥。
+          请登录 <a href="https://console.amap.com/dev/key/app" target="_blank" rel="noopener noreferrer">高德开放平台</a>，创建应用，取得 Key 及安全密钥，填入下方输入框中
         </Text>
         
         <Input.Password
-          placeholder="请输入高德API Key"
+          placeholder="请输入 Key"
           value={apiKey}
           onChange={(e) => setApiKey(e.target.value)}
           onKeyPress={handleKeyPress}
@@ -71,7 +70,7 @@ export const ApiKeySetup: React.FC<ApiKeySetupProps> = ({
         />
         
         <Input.Password
-          placeholder="请输入高德API安全密钥"
+          placeholder="请输入安全密钥"
           value={securityCode}
           onChange={(e) => setSecurityCode(e.target.value)}
           onKeyPress={handleKeyPress}

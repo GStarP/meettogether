@@ -10,6 +10,18 @@ export interface UserLocation {
   coordinates: Location;
 }
 
+export interface MeetupLocation {
+  id: string;
+  name: string;
+  address: string;
+  coordinates: Location;
+  type: string;
+  distance?: number;
+  duration?: number;
+  rating?: number;
+  tel?: string;
+}
+
 export interface MapManagerOptions {
   container: HTMLElement;
   apiKey: string;
@@ -21,6 +33,8 @@ export interface MapManagerOptions {
 export class MapManager {
   private mapInstance: any = null;
   private markers: Map<string, any> = new Map();
+  private midpointMarker: any = null;
+  private candidateMarkers: Map<string, any> = new Map();
   private isInitialized = false;
   private container: HTMLElement;
   private center: Location;
@@ -134,10 +148,82 @@ export class MapManager {
     }
   }
 
+  updateMidpointMarker(midpoint: Location | null): void {
+    if (!this.mapInstance || !this.isInitialized) return;
+
+    const AMap = (window as any).AMap;
+
+    // 移除现有的中点标记
+    if (this.midpointMarker) {
+      this.mapInstance.remove(this.midpointMarker);
+      this.midpointMarker = null;
+    }
+
+    // 如果有新的中点，创建红色标记
+    if (midpoint) {
+      this.midpointMarker = new AMap.Marker({
+        icon: "https://webapi.amap.com/theme/v1.3/markers/n/mark_r.png",
+        position: [midpoint.lng, midpoint.lat],
+        label: {
+          content: "中点",
+          direction: "right",
+        },
+      });
+      this.mapInstance.add(this.midpointMarker);
+
+      // 聚焦地图到中点
+      this.setCenter(midpoint);
+    }
+  }
+
+  updateCandidateMarkers(candidates: MeetupLocation[], selectedCandidateId?: string | null): void {
+    if (!this.mapInstance || !this.isInitialized) return;
+
+    const AMap = (window as any).AMap;
+
+    // 清除现有的候选地点标记
+    for (const [candidateId, marker] of this.candidateMarkers.entries()) {
+      this.mapInstance.remove(marker);
+    }
+    this.candidateMarkers.clear();
+
+    // 添加新的候选地点标记
+    for (const candidate of candidates) {
+      const isSelected = candidate.id === selectedCandidateId;
+      const marker = new AMap.Marker({
+        position: [candidate.coordinates.lng, candidate.coordinates.lat],
+        title: candidate.name,
+        content: `<div style="
+          background-color: ${isSelected ? '#ff4d4f' : '#5366c3'}; 
+          height: ${isSelected ? '20px' : '16px'}; 
+          width: ${isSelected ? '20px' : '16px'}; 
+          border-radius: 50%; 
+          border: ${isSelected ? '2px solid white' : 'none'};
+          box-shadow: ${isSelected ? '0 2px 8px rgba(0,0,0,0.3)' : 'none'};
+        "></div>`,
+        zIndex: isSelected ? 1000 : 100,
+      });
+      this.candidateMarkers.set(candidate.id, marker);
+      this.mapInstance.add(marker);
+    }
+  }
+
   clearMarkers(): void {
     for (const marker of this.markers.values()) {
       this.mapInstance.remove(marker);
     }
+
+    // 清除中点标记
+    if (this.midpointMarker) {
+      this.mapInstance.remove(this.midpointMarker);
+      this.midpointMarker = null;
+    }
+
+    // 清除候选地点标记
+    for (const marker of this.candidateMarkers.values()) {
+      this.mapInstance.remove(marker);
+    }
+    this.candidateMarkers.clear();
   }
 
   destroy(): void {
