@@ -238,6 +238,38 @@ export class AMapService {
       throw new Error("AMap not initialized");
     }
 
+    return this.getCurrentPositionWithFallback();
+  }
+
+  private async getCurrentPositionWithFallback(retryCount = 0): Promise<Location> {
+    const maxRetries = 3;
+    
+    // 首先尝试 AMap Geolocation
+    try {
+      return await this.getCurrentPositionWithAMap();
+    } catch (amapError) {
+      console.warn("AMap Geolocation failed, trying HTML5 Geolocation:", amapError);
+      
+      // 如果 AMap 失败，尝试 HTML5 Geolocation
+      try {
+        return await this.getCurrentPositionWithHTML5();
+      } catch (html5Error) {
+        console.warn("HTML5 Geolocation failed:", html5Error);
+        
+        // 如果还有重试次数，则重试整个流程
+        if (retryCount < maxRetries) {
+          console.log(`Retrying position detection (${retryCount + 1}/${maxRetries})...`);
+          // 延迟重试，避免立即重试
+          await new Promise(resolve => setTimeout(resolve, 1000 * (retryCount + 1)));
+          return this.getCurrentPositionWithFallback(retryCount + 1);
+        } else {
+          throw new Error(`Failed to get current position after ${maxRetries} retries. Last error: ${html5Error instanceof Error ? html5Error.message : 'Unknown error'}`);
+        }
+      }
+    }
+  }
+
+  private getCurrentPositionWithAMap(): Promise<Location> {
     return new Promise((resolve, reject) => {
       const geolocation = new this.AMap.Geolocation({
         enableHighAccuracy: true,
@@ -254,9 +286,52 @@ export class AMapService {
             lat: result.position.lat,
           });
         } else {
-          reject(new Error("Failed to get current position"));
+          reject(new Error(`AMap Geolocation failed: ${result.message || 'Unknown error'}`));
         }
       });
+    });
+  }
+
+  private getCurrentPositionWithHTML5(): Promise<Location> {
+    return new Promise((resolve, reject) => {
+      if (!navigator.geolocation) {
+        reject(new Error("HTML5 Geolocation is not supported"));
+        return;
+      }
+
+      const options: PositionOptions = {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 30000, // 允许使用30秒内的缓存位置
+      };
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          resolve({
+            lng: position.coords.longitude,
+            lat: position.coords.latitude,
+          });
+        },
+        (error) => {
+          let errorMessage = "HTML5 Geolocation failed";
+          switch (error.code) {
+            case error.PERMISSION_DENIED:
+              errorMessage = "Location permission denied";
+              break;
+            case error.POSITION_UNAVAILABLE:
+              errorMessage = "Location information unavailable";
+              break;
+            case error.TIMEOUT:
+              errorMessage = "Location request timeout";
+              break;
+            default:
+              errorMessage = `Unknown location error: ${error.message}`;
+              break;
+          }
+          reject(new Error(errorMessage));
+        },
+        options
+      );
     });
   }
 }

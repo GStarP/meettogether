@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Card, Spin, Alert } from "antd";
 import { AMapService } from "../services/amap";
 import { MapManager } from "../services/mapManager";
-import { UserLocation, MeetupLocation } from "../types";
+import { UserLocation, MeetupLocation, Location } from "../types";
 
 interface MapContainerProps {
   apiKey: string;

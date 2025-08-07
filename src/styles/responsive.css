@@ -4,6 +4,10 @@
     display: inherit !important;
   }
   
+  .subtitle {
+    display: none !important;
+  }
+  
   .control-panel {
     position: absolute !important;
     top: 64px !important;

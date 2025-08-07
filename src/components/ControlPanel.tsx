@@ -14,13 +14,12 @@ import {
 import {
   UserAddOutlined,
   DeleteOutlined,
-  EnvironmentOutlined,
-  SearchOutlined,
-  CloseCircleOutlined,
   EnvironmentOutlined as LocationOutlined,
+  CloseCircleOutlined,
   CheckCircleOutlined,
   EyeOutlined,
   AimOutlined,
+  PartitionOutlined,
 } from "@ant-design/icons";
 
 // 防抖函数
@@ -69,8 +68,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 }) => {
   const [form] = Form.useForm();
   const [users, setUsers] = useState<UserLocation[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [midpoint, setMidpoint] = useState<Location | null>(null);
+  const [_loading, setLoading] = useState(false);
+  const [_midpoint, setMidpoint] = useState<Location | null>(null);
   const [meetingCandidates, setMeetingCandidates] = useState<MeetupLocation[]>(
     []
   );
@@ -165,6 +164,23 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
       }
     } catch (error) {
       console.error("获取当前城市失败:", error);
+      let errorMessage = "定位失败";
+
+      if (error instanceof Error) {
+        if (error.message.includes("permission denied")) {
+          errorMessage = "定位权限被拒绝，请在浏览器设置中允许定位权限";
+        } else if (error.message.includes("timeout")) {
+          errorMessage = "定位超时，请检查网络连接后重试";
+        } else if (error.message.includes("unavailable")) {
+          errorMessage = "定位服务不可用，请确保已开启GPS定位";
+        } else if (error.message.includes("after 3 retries")) {
+          errorMessage = "定位多次失败，请稍后重试或手动选择城市";
+        } else {
+          errorMessage = `定位失败: ${error.message}`;
+        }
+      }
+
+      alert(errorMessage);
     } finally {
       setGettingLocation(false);
     }
@@ -261,13 +277,6 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   const handleSelectSuggestion = (suggestion: SearchSuggestion) => {
     // 直接添加地点作为出发点
     handleAddLocation(suggestion);
-  };
-
-  // 清除搜索结果
-  const handleClearSearch = () => {
-    form.setFieldsValue({ address: "" });
-    setShowSearchResults(false);
-    setSearchSuggestions([]);
   };
 
   const handleRemoveLocation = (locationId: string) => {
@@ -392,6 +401,21 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
     }
   };
 
+  // 生成高德地图导航URL
+  const generateAMapNavUrl = (candidate: MeetupLocation) => {
+    const { name, coordinates } = candidate;
+    const lat = coordinates.lat;
+    const lng = coordinates.lng;
+    const encodedName = encodeURIComponent(name);
+    return `androidamap://route?sourceApplication=MeetTogether&poiname=${encodedName}&dlat=${lat}&dlon=${lng}&dev=0&style=2`;
+  };
+
+  // 在高德地图中打开
+  const handleOpenInAMap = (candidate: MeetupLocation) => {
+    const navUrl = generateAMapNavUrl(candidate);
+    window.open(navUrl, "_blank");
+  };
+
   // 返回输入状态
   const handleBackToInput = () => {
     setPanelState("input");
@@ -409,271 +433,292 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         height: "100%",
         display: "flex",
         flexDirection: "column",
+        overflow: "hidden",
       }}
     >
       {panelState === "input" ? (
-        <>
-          {/* 城市选择卡片 */}
-          <Card
-            title={
-              <Space>
-                <LocationOutlined />
-                <span>选择当前城市</span>
-                {cityConfirmed && (
-                  <CheckCircleOutlined style={{ color: "#52c41a" }} />
-                )}
-              </Space>
-            }
-            size="small"
-            style={{ marginBottom: 16 }}
-          >
-            <Space direction="vertical" style={{ width: "100%" }} size="middle">
-              {selectedCity ? (
-                <Space direction="vertical" style={{ width: "100%" }}>
-                  <Alert
-                    message={`当前城市: ${selectedCity}`}
-                    type="info"
-                    showIcon
-                    action={
-                      <CloseCircleOutlined
-                        onClick={handleClearCity}
-                        style={{ cursor: "pointer", color: "#999" }}
-                      />
-                    }
-                  />
+        <div style={{ overflowY: "auto", flex: 1 }}>
+          <>
+            {/* 城市选择卡片 */}
+            <Card
+              title={
+                <Space>
+                  <LocationOutlined />
+                  <span>选择当前城市</span>
+                  {cityConfirmed && (
+                    <CheckCircleOutlined style={{ color: "#52c41a" }} />
+                  )}
+                </Space>
+              }
+              size="small"
+              style={{ marginBottom: 16 }}
+            >
+              <Space
+                direction="vertical"
+                style={{ width: "100%" }}
+                size="middle"
+              >
+                {selectedCity ? (
+                  <Space direction="vertical" style={{ width: "100%" }}>
+                    <Alert
+                      message={`当前城市: ${selectedCity}`}
+                      type="info"
+                      showIcon
+                      action={
+                        <CloseCircleOutlined
+                          onClick={handleClearCity}
+                          style={{ cursor: "pointer", color: "#999" }}
+                        />
+                      }
+                    />
+                    <Button
+                      type="primary"
+                      onClick={handleConfirmCity}
+                      disabled={cityConfirmed}
+                      block
+                    >
+                      确认城市
+                    </Button>
+                  </Space>
+                ) : (
                   <Button
-                    type="primary"
-                    onClick={handleConfirmCity}
+                    icon={<LocationOutlined />}
+                    loading={gettingLocation}
+                    onClick={handleGetCurrentCity}
                     disabled={cityConfirmed}
                     block
+                    size="large"
                   >
-                    确认城市
+                    {gettingLocation ? "定位中..." : "获取当前城市"}
                   </Button>
+                )}
+              </Space>
+            </Card>
+
+            <Card
+              title={
+                <Space>
+                  <UserAddOutlined />
+                  <span>添加出发点</span>
                 </Space>
-              ) : (
-                <Button
-                  icon={<LocationOutlined />}
-                  loading={gettingLocation}
-                  onClick={handleGetCurrentCity}
-                  disabled={cityConfirmed}
-                  block
-                  size="large"
-                >
-                  {gettingLocation ? "定位中..." : "获取当前城市"}
-                </Button>
-              )}
-            </Space>
-          </Card>
-
-          <Card
-            title={
-              <Space>
-                <UserAddOutlined />
-                <span>添加出发点</span>
-              </Space>
-            }
-            size="small"
-            style={{ marginBottom: 16 }}
-          >
-            <Form form={form} layout="vertical" onFinish={() => {}}>
-              <Form.Item name="address" label="搜索地点">
-                <div ref={searchRef} style={{ position: "relative" }}>
-                  <Input
-                    placeholder={
-                      selectedCity ? `在${selectedCity}搜索地址` : "搜索地址"
-                    }
-                    onChange={(e) => handleSearchAddress(e.target.value)}
-                    disabled={!cityConfirmed}
-                  />
-
-                  {showSearchResults && (
-                    <div
-                      style={{
-                        position: "absolute",
-                        top: "100%",
-                        left: 0,
-                        right: 0,
-                        background: "white",
-                        border: "1px solid #d9d9d9",
-                        borderRadius: "6px",
-                        boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
-                        zIndex: 1000,
-                        maxHeight: "300px",
-                        overflowY: "auto",
-                      }}
-                    >
-                      {searchLoading ? (
-                        <div style={{ padding: "16px", textAlign: "center" }}>
-                          <Spin size="small" />
-                          <span style={{ marginLeft: "8px" }}>搜索中...</span>
-                        </div>
-                      ) : searchSuggestions.length > 0 ? (
-                        <List
-                          dataSource={searchSuggestions}
-                          renderItem={(item) => (
-                            <List.Item
-                              style={{
-                                cursor: "pointer",
-                                padding: "12px 16px",
-                                borderBottom: "1px solid #f0f0f0",
-                              }}
-                              onClick={() => handleSelectSuggestion(item)}
-                              onMouseEnter={(e) => {
-                                e.currentTarget.style.backgroundColor =
-                                  "#f5f5f5";
-                              }}
-                              onMouseLeave={(e) => {
-                                e.currentTarget.style.backgroundColor = "white";
-                              }}
-                            >
-                              <div>
-                                <div
-                                  style={{
-                                    fontWeight: "bold",
-                                    marginBottom: "4px",
-                                    color: "#1890ff",
-                                  }}
-                                >
-                                  {item.name}
-                                </div>
-                                <div
-                                  style={{
-                                    fontSize: "12px",
-                                    color: "#666",
-                                    marginBottom: "2px",
-                                  }}
-                                >
-                                  {item.address}
-                                </div>
-                                <div
-                                  style={{ fontSize: "11px", color: "#999" }}
-                                >
-                                  {item.district}
-                                </div>
-                              </div>
-                            </List.Item>
-                          )}
-                        />
-                      ) : (
-                        <div
-                          style={{
-                            padding: "16px",
-                            textAlign: "center",
-                            color: "#999",
-                          }}
-                        >
-                          无搜索结果
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </Form.Item>
-            </Form>
-          </Card>
-
-          <Card title="出发点" size="small" style={{ marginBottom: 16 }}>
-            {users.length === 0 ? (
-              <Text type="secondary">暂无出发点</Text>
-            ) : (
-              <div
-                style={{ display: "flex", flexDirection: "column", gap: "8px" }}
-              >
-                {users.map((user) => (
-                  <div
-                    key={user.id}
-                    style={{
-                      backgroundColor: "#fff",
-                      borderRadius: "8px",
-                      padding: "12px",
-                      border: "1px solid #f0f0f0",
-                      transition: "all 0.2s ease",
-                    }}
-                  >
-                    {/* 第一行：标题 */}
-                    <div
-                      style={{
-                        fontWeight: "bold",
-                        fontSize: "14px",
-                        marginBottom: "8px",
-                        lineHeight: "1.4",
-                      }}
-                    >
-                      {user.name}
-                    </div>
-
-                    {/* 第二行：详细地址 */}
-                    <div
-                      style={{
-                        color: "#666",
-                        fontSize: "12px",
-                        marginBottom: "12px",
-                        lineHeight: "1.4",
-                      }}
-                    >
-                      {user.address}
-                    </div>
-
-                    {/* 第三行：按钮 */}
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "flex-end",
-                        gap: "8px",
-                      }}
-                    >
-                      <Button
-                        type="primary"
-                        size="small"
-                        icon={<EyeOutlined />}
-                        onClick={() => handleFocusLocation(user.coordinates)}
-                      >
-                        查看
-                      </Button>
-                      <Button
-                        type="default"
-                        size="small"
-                        danger
-                        icon={<DeleteOutlined />}
-                        onClick={() => handleRemoveLocation(user.id)}
-                      >
-                        删除
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
-
-          <Card
-            title={
-              <Space>
-                <AimOutlined />
-                <span>寻找会面地点</span>
-              </Space>
-            }
-            size="small"
-            style={{ marginBottom: 16 }}
-          >
-            {users.length < 2 && (
-              <div style={{ marginBottom: 12, color: "#999", fontSize: "12px", textAlign: "center" }}>
-                需要至少添加两个出发点才能开始计算
-              </div>
-            )}
-            <Button
-              type="primary"
-              onClick={computeMeetPoint}
-              disabled={users.length < 2}
-              block
-              size="large"
-              loading={calculating}
-              title={users.length < 2 ? "请至少添加两个出发点" : "开始计算会面地点"}
+              }
+              size="small"
+              style={{ marginBottom: 16 }}
             >
-              {calculating ? "计算中..." : "开始计算"}
-            </Button>
-          </Card>
-        </>
+              <Form form={form} layout="vertical" onFinish={() => {}}>
+                <Form.Item name="address" label="搜索地点">
+                  <div ref={searchRef} style={{ position: "relative" }}>
+                    <Input
+                      placeholder={
+                        selectedCity ? `在${selectedCity}搜索地址` : "搜索地址"
+                      }
+                      onChange={(e) => handleSearchAddress(e.target.value)}
+                      disabled={!cityConfirmed}
+                    />
+
+                    {showSearchResults && (
+                      <div
+                        style={{
+                          position: "absolute",
+                          top: "100%",
+                          left: 0,
+                          right: 0,
+                          background: "white",
+                          border: "1px solid #d9d9d9",
+                          borderRadius: "6px",
+                          boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
+                          zIndex: 1000,
+                          maxHeight: "300px",
+                          overflowY: "auto",
+                        }}
+                      >
+                        {searchLoading ? (
+                          <div style={{ padding: "16px", textAlign: "center" }}>
+                            <Spin size="small" />
+                            <span style={{ marginLeft: "8px" }}>搜索中...</span>
+                          </div>
+                        ) : searchSuggestions.length > 0 ? (
+                          <List
+                            dataSource={searchSuggestions}
+                            renderItem={(item) => (
+                              <List.Item
+                                style={{
+                                  cursor: "pointer",
+                                  padding: "12px 16px",
+                                  borderBottom: "1px solid #f0f0f0",
+                                }}
+                                onClick={() => handleSelectSuggestion(item)}
+                                onMouseEnter={(e) => {
+                                  e.currentTarget.style.backgroundColor =
+                                    "#f5f5f5";
+                                }}
+                                onMouseLeave={(e) => {
+                                  e.currentTarget.style.backgroundColor =
+                                    "white";
+                                }}
+                              >
+                                <div>
+                                  <div
+                                    style={{
+                                      fontWeight: "bold",
+                                      marginBottom: "4px",
+                                      color: "#1890ff",
+                                    }}
+                                  >
+                                    {item.name}
+                                  </div>
+                                  <div
+                                    style={{
+                                      fontSize: "12px",
+                                      color: "#666",
+                                      marginBottom: "2px",
+                                    }}
+                                  >
+                                    {item.address}
+                                  </div>
+                                  <div
+                                    style={{ fontSize: "11px", color: "#999" }}
+                                  >
+                                    {item.district}
+                                  </div>
+                                </div>
+                              </List.Item>
+                            )}
+                          />
+                        ) : (
+                          <div
+                            style={{
+                              padding: "16px",
+                              textAlign: "center",
+                              color: "#999",
+                            }}
+                          >
+                            无搜索结果
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </Form.Item>
+              </Form>
+            </Card>
+
+            <Card title="出发点" size="small" style={{ marginBottom: 16 }}>
+              {users.length === 0 ? (
+                <Text type="secondary">暂无出发点</Text>
+              ) : (
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "8px",
+                  }}
+                >
+                  {users.map((user) => (
+                    <div
+                      key={user.id}
+                      style={{
+                        backgroundColor: "#fff",
+                        borderRadius: "8px",
+                        padding: "12px",
+                        border: "1px solid #f0f0f0",
+                        transition: "all 0.2s ease",
+                      }}
+                    >
+                      {/* 第一行：标题 */}
+                      <div
+                        style={{
+                          fontWeight: "bold",
+                          fontSize: "14px",
+                          marginBottom: "8px",
+                          lineHeight: "1.4",
+                        }}
+                      >
+                        {user.name}
+                      </div>
+
+                      {/* 第二行：详细地址 */}
+                      <div
+                        style={{
+                          color: "#666",
+                          fontSize: "12px",
+                          marginBottom: "12px",
+                          lineHeight: "1.4",
+                        }}
+                      >
+                        {user.address}
+                      </div>
+
+                      {/* 第三行：按钮 */}
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "flex-end",
+                          gap: "8px",
+                        }}
+                      >
+                        <Button
+                          type="primary"
+                          size="small"
+                          icon={<EyeOutlined />}
+                          onClick={() => handleFocusLocation(user.coordinates)}
+                        >
+                          查看
+                        </Button>
+                        <Button
+                          type="default"
+                          size="small"
+                          danger
+                          icon={<DeleteOutlined />}
+                          onClick={() => handleRemoveLocation(user.id)}
+                        >
+                          删除
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            <Card
+              title={
+                <Space>
+                  <AimOutlined />
+                  <span>寻找会面地点</span>
+                </Space>
+              }
+              size="small"
+              style={{ marginBottom: 16 }}
+            >
+              {users.length < 2 && (
+                <div
+                  style={{
+                    marginBottom: 12,
+                    color: "#999",
+                    fontSize: "12px",
+                    textAlign: "center",
+                  }}
+                >
+                  需要至少添加两个出发点才能开始计算
+                </div>
+              )}
+              <Button
+                type="primary"
+                onClick={computeMeetPoint}
+                disabled={users.length < 2}
+                block
+                size="large"
+                loading={calculating}
+                title={
+                  users.length < 2 ? "请至少添加两个出发点" : "开始计算会面地点"
+                }
+              >
+                {calculating ? "计算中..." : "开始计算"}
+              </Button>
+            </Card>
+          </>
+        </div>
       ) : (
         <>
           {/* 结果状态 - 返回按钮 */}
@@ -776,7 +821,24 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                   </div>
 
                   {/* 第三行：按钮 */}
-                  <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "flex-end",
+                      gap: "8px",
+                    }}
+                  >
+                    <Button
+                      type="default"
+                      size="small"
+                      icon={<PartitionOutlined />}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleOpenInAMap(candidate);
+                      }}
+                    >
+                      在高德中打开
+                    </Button>
                     <Button
                       type="primary"
                       size="small"

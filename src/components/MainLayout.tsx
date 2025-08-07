@@ -71,6 +71,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
           </Title>
           <Title
             level={5}
+            className="subtitle"
             style={{ margin: "0 0 0 16px", color: "#666", fontWeight: "normal", lineHeight: '32px' }}
           >
             会面地点规划工具
@@ -79,11 +80,12 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
         
         {/* 移动端专用切换按钮 */}
         <Button
-          type="text"
-          icon={<MenuOutlined />}
+          type={showControlPanel ? "primary": 'text'}
           onClick={() => setShowControlPanel(!showControlPanel)}
           className="mobile-menu-button"
-        />
+        >
+          {showControlPanel ? '隐藏侧边栏' : '显示侧边栏'}
+        </Button>
       </Header>
 
       <Content style={{ padding: 0, overflow: "hidden" }}>

@@ -1,32 +1,11 @@
-export interface Location {
-  lng: number;
-  lat: number;
-}
-
-export interface UserLocation {
-  id: string;
-  name: string;
-  address: string;
-  coordinates: Location;
-}
-
-export interface MeetupLocation {
-  id: string;
-  name: string;
-  address: string;
-  coordinates: Location;
-  type: string;
-  distance?: number;
-  duration?: number;
-  rating?: number;
-  tel?: string;
-}
+// 从 types/index.ts 导入所有类型
+import type { Location as MapLocation, UserLocation, MeetupLocation } from '../types';
 
 export interface MapManagerOptions {
   container: HTMLElement;
   apiKey: string;
   securityCode: string;
-  center: Location;
+  center: MapLocation;
   zoom?: number;
 }
 
@@ -37,7 +16,7 @@ export class MapManager {
   private candidateMarkers: Map<string, any> = new Map();
   private isInitialized = false;
   private container: HTMLElement;
-  private center: Location;
+  private center: MapLocation;
 
   constructor(options: MapManagerOptions) {
     this.container = options.container;
@@ -91,7 +70,7 @@ export class MapManager {
     }
   }
 
-  setCenter(center: Location): void {
+  setCenter(center: MapLocation): void {
     if (!this.mapInstance || !this.isInitialized) return;
 
     try {
@@ -148,7 +127,7 @@ export class MapManager {
     }
   }
 
-  updateMidpointMarker(midpoint: Location | null): void {
+  updateMidpointMarker(midpoint: MapLocation | null): void {
     if (!this.mapInstance || !this.isInitialized) return;
 
     const AMap = (window as any).AMap;
@@ -182,7 +161,7 @@ export class MapManager {
     const AMap = (window as any).AMap;
 
     // 清除现有的候选地点标记
-    for (const [candidateId, marker] of this.candidateMarkers.entries()) {
+    for (const marker of this.candidateMarkers.values()) {
       this.mapInstance.remove(marker);
     }
     this.candidateMarkers.clear();
@@ -198,8 +177,8 @@ export class MapManager {
           height: ${isSelected ? '20px' : '16px'}; 
           width: ${isSelected ? '20px' : '16px'}; 
           border-radius: 50%; 
-          border: ${isSelected ? '2px solid white' : 'none'};
-          box-shadow: ${isSelected ? '0 2px 8px rgba(0,0,0,0.3)' : 'none'};
+          border: 2px solid white;
+          box-shadow: 0 2px 8px rgba(0,0,0,0.3);
         "></div>`,
         zIndex: isSelected ? 1000 : 100,
       });

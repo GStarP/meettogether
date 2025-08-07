@@ -32,7 +32,9 @@ const App: React.FC = () => {
               display: 'flex', 
               justifyContent: 'center', 
               alignItems: 'center',
-              background: '#f5f5f5'
+              background: '#f5f5f5',
+              paddingLeft: '1rem',
+              paddingRight: '1rem',
             }}>
               <ApiKeySetup 
                 onSubmit={handleApiKeySubmit}
