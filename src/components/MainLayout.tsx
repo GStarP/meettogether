@@ -1,6 +1,5 @@
 import React, { useCallback, useRef, useState } from "react";
 import { Layout, Typography, Button } from "antd";
-import { MenuOutlined } from "@ant-design/icons";
 import { ControlPanel } from "./ControlPanel";
 import { MapContainer } from "./MapContainer";
 import { UserLocation, Location, MeetupLocation } from "../types";
